@@ -4,6 +4,12 @@ __pycache__/
 *$py.class
 *.so
 .Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
 build/
 develop-eggs/
 dist/
@@ -56,6 +62,7 @@ __pycache__/
 # glitched_output/
 # test_*.jpg
 # test_*.png
+tests/output/
 
 # Secrets / credentials (hygiene — none are used, but never commit these)
 .env

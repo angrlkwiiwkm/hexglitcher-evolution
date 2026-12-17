@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>io.github.willbearfruits.HexGlitcher</id>
-  <name>HexGlitcher</name>
-  <summary>Layered, realtime image and video databender</summary>
+  <name>HexGlitcher Evolution</name>
+  <summary>Experimental HexGlitcher fork with animation preview and Evolution</summary>
   <metadata_license>FSFAP</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <developer id="io.github.willbearfruits">
@@ -10,28 +10,23 @@
   </developer>
   <description>
     <p>
-      HexGlitcher is a non-destructive, layered, realtime glitch-art studio for
-      images and video. Corrupt raw bytes, sort pixels, glitch video frame-by-frame,
-      and watch it happen live.
+      HexGlitcher Evolution is an experimental fork of the HexGlitcher image
+      databender by willbearfruits. It retains layered, non-destructive image
+      effects and adds deterministic Static, Random, and Evolution animation
+      modes with a cached frame preview.
     </p>
     <p>Features:</p>
     <ul>
       <li>Non-destructive compositing layers with blend modes and opacity</li>
-      <li>A stacked pipeline of 22 byte- and pixel-domain glitch operations</li>
-      <li>Realtime preview on a background thread</li>
-      <li>Per-frame video glitching with MP4 export</li>
+      <li>Byte-domain and pixel-domain effect stacks</li>
+      <li>Animation Preview with cached frame navigation and playback</li>
+      <li>Evolution rules for selected numeric parameters on effect instances</li>
+      <li>GIF, numbered PNG sequence, and MP4 animation export</li>
       <li>One-click Looks, a Surprise button, and re-editable .glitch projects</li>
     </ul>
   </description>
   <launchable type="desktop-id">io.github.willbearfruits.HexGlitcher.desktop</launchable>
+  <!-- Upstream project link retained for provenance until the fork URL is chosen. -->
   <url type="homepage">https://github.com/willbearfruits/hexglitcher</url>
-  <url type="bugtracker">https://github.com/willbearfruits/hexglitcher/issues</url>
   <content_rating type="oars-1.1" />
-  <releases>
-    <release version="3.0.0" date="2026-06-03">
-      <description>
-        <p>Ground-up PySide6 rewrite: layers, realtime preview, 22 ops, video glitching.</p>
-      </description>
-    </release>
-  </releases>
 </component>

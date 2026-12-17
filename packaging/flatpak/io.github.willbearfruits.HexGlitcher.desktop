@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=HexGlitcher
+Name=HexGlitcher Evolution
 GenericName=Databender
-Comment=Layered, realtime image & video glitch-art studio
+Comment=Experimental glitch-art fork with deterministic animation and Evolution controls
 Exec=hexglitcher
 Icon=io.github.willbearfruits.HexGlitcher
 Terminal=false

@@ -77,6 +77,10 @@ packaging/flatpak/_repo/
 packaging/flatpak/.flatpak-builder/
 *.flatpak
 
+# Linux FFmpeg builder artifacts (sources, work products, and generated tools)
+packaging/builders/linux/work/
+packaging/ffmpeg/linux-x86_64/
+
 # Backup files
 *~
 *.orig

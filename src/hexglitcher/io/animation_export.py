@@ -21,6 +21,7 @@ from ..engine.animation import (
 from ..engine.document import Document
 from ..engine.pipeline import RenderEngine
 from ..engine.video import SourceVideo
+from .binary_resolver import ffmpeg_path, ffprobe_path
 
 _ENCODER_CACHE: Optional[tuple[str, ...]] = None
 _ENCODER_CANDIDATES = (
@@ -30,24 +31,17 @@ _ENCODER_CANDIDATES = (
 
 
 def _ffmpeg() -> str:
-    configured = os.environ.get("HEXGLITCHER_FFMPEG")
-    path = configured if configured and os.path.isfile(configured) else shutil.which("ffmpeg")
-    if path is None:
-        raise RuntimeError("FFmpeg was not found on PATH. Install FFmpeg to export MP4.")
-    return path
+    try:
+        return ffmpeg_path()
+    except FileNotFoundError as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def _ffprobe() -> str:
-    configured = os.environ.get("HEXGLITCHER_FFPROBE")
-    ffmpeg_override = os.environ.get("HEXGLITCHER_FFMPEG")
-    adjacent = (os.path.join(os.path.dirname(ffmpeg_override), "ffprobe.exe")
-                if ffmpeg_override else "")
-    path = (configured if configured and os.path.isfile(configured)
-            else adjacent if adjacent and os.path.isfile(adjacent)
-            else shutil.which("ffprobe"))
-    if path is None:
-        raise RuntimeError("FFprobe was not found on PATH. Install FFmpeg with FFprobe to verify MP4 output.")
-    return path
+    try:
+        return ffprobe_path()
+    except FileNotFoundError as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def _encoder_works(encoder: str) -> bool:

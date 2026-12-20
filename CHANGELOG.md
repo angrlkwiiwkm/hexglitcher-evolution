@@ -1,8 +1,13 @@
 # Changelog
 
-This file summarizes the Evolution fork's additions over upstream HexGlitcher. It is a feature summary, not a dated release history.
+## 3.1.0 — HexGlitcher Evolution
 
-## Evolution fork additions
+First tagged release of the HexGlitcher Evolution fork, based on upstream
+HexGlitcher 3.0.0 (the upstream `v3.0.0` tag is kept for its original release).
+This release adds the Evolution features below and standalone builds for
+Windows x86_64, Linux x86_64, and macOS arm64 with bundled FFmpeg/FFprobe.
+
+### Evolution fork additions
 
 - Added a shared deterministic, indexed frame-sequence API used by animation preview and export.
 - Added Static, Random, and Evolution animation modes, with frame results reproducible by configuration and index.
@@ -12,3 +17,4 @@ This file summarizes the Evolution fork's additions over upstream HexGlitcher. I
 - Added Evolution compatibility metadata for selected numeric parameters while preserving static behavior for unsupported settings and older `.glitch` projects.
 - Added per-instance operation identifiers and Evolution rules to `.glitch` persistence.
 - Expanded deterministic preview/export tests, Evolution validation, and Windows packaging/test workflows.
+- Added standalone packaging for Windows x86_64, Linux x86_64 (ELF and AppImage), and macOS arm64 (`.app` ZIP) with embedded FFmpeg/FFprobe.

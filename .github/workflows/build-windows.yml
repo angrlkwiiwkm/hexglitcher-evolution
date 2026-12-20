@@ -5,7 +5,7 @@ on:
     inputs:
       release_tag:
         description: "Release tag to attach the .exe to"
-        default: v3.0.0
+        default: v3.1.0
   push:
     tags: ["v*"]
 
@@ -21,17 +21,31 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install MSYS2 UCRT64 build tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-make
+            make git curl tar xz p7zip
+
+      - name: Build FFmpeg/FFprobe package
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File packaging\builders\windows\build.ps1
+
       - name: Install app + PyInstaller
         run: |
           python -m pip install --upgrade pip
           pip install .
           pip install pyinstaller
 
-      - name: Build standalone .exe
-        run: >
-          pyinstaller --noconfirm --onefile --windowed --name HexGlitcher
-          --collect-all PySide6 --collect-all cv2
-          packaging/pyinstaller/entry.py
+      - name: Build standalone .exe (bundled FFmpeg/FFprobe)
+        run: pyinstaller --noconfirm packaging/pyinstaller/hexglitcher.spec
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

@@ -84,3 +84,22 @@ packaging/ffmpeg/linux-x86_64/
 # Backup files
 *~
 *.orig
+
+# Windows FFmpeg builder artifacts (sources, work products, and generated tools)
+packaging/builders/windows/work/
+packaging/ffmpeg/windows-x86_64/
+
+# macOS FFmpeg builder artifacts (sources, work products, and generated tools)
+packaging/builders/macos/work/
+packaging/ffmpeg/macos-arm64/
+packaging/ffmpeg/macos-x86_64/
+
+# Release binaries are uploaded to GitHub Releases, not committed to Git
+release-assets/
+
+# Local Linux AppImage staging
+AppDir/
+squashfs-root/
+
+# macOS AppleDouble metadata files
+._*

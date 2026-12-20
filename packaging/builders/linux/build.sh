@@ -84,7 +84,7 @@ if [[ "$DISTRO_ID" != "endeavouros" && "$DISTRO_ID" != "arch" && "$DISTRO_LIKE" 
     die "This pilot is intended for EndeavourOS/Arch Linux; detected ${DISTRO_ID}."
 fi
 
-required_tools=(gcc g++ make cmake nasm pkg-config git curl gpg tar xz sha256sum python3 ldd awk sed grep uname realpath find tee chmod install date head cat mkdir mv rm nproc basename)
+required_tools=(gcc g++ make cmake nasm pkg-config git curl gpg tar xz sha256sum python3 ldd objdump awk sed grep uname realpath find tee chmod install date head cat mkdir mv rm nproc basename)
 missing_tools=()
 for tool in "${required_tools[@]}"; do
     command -v "$tool" >/dev/null 2>&1 || missing_tools+=("$tool")
@@ -422,6 +422,12 @@ def inspect_runtime_dependencies(binary):
     if "not a dynamic executable" in output.lower() or "statically linked" in output.lower():
         raise SystemExit(f"Expected a dynamically linked Linux executable: {binary}\n{output}")
 
+    system_roots = ("/usr/lib/", "/usr/lib64/", "/lib/", "/lib64/")
+    forbidden = (
+        "libx264.so", "libx265.so",
+        "libavcodec.so", "libavformat.so", "libavutil.so",
+        "libavfilter.so", "libavdevice.so", "libswresample.so", "libswscale.so", "libpostproc.so",
+    )
     dependencies = []
     for line in output.splitlines():
         line = line.strip()
@@ -434,6 +440,7 @@ def inspect_runtime_dependencies(binary):
                 raise SystemExit(f"Unresolved runtime dependency for {binary}: {line}")
             dependency = {"name": name, "path": path, "kind": "shared-system-library"}
         elif line.startswith("linux-vdso"):
+            # Kernel-provided VDSO name varies by architecture/ABI (e.g. linux-vdso.so.1).
             dependency = {"name": line.split()[0], "path": None, "kind": "kernel-provided"}
         elif line.startswith("/"):
             path = line.split()[0]
@@ -442,25 +449,45 @@ def inspect_runtime_dependencies(binary):
         else:
             raise SystemExit(f"Could not parse ldd dependency for {binary}: {line}")
 
-        name = dependency["name"].lower()
-        if any(library in name for library in (
-            "libx264.so", "libx265.so", "libavcodec.so", "libavformat.so", "libavutil.so",
-        )):
-            raise SystemExit(f"FFmpeg/codec library unexpectedly linked dynamically: {dependency}")
+        candidates = [dependency["name"].lower()]
+        if dependency["path"] is not None:
+            candidates.append(pathlib.Path(dependency["path"]).name.lower())
+        if any(candidate == library or candidate.startswith(library + ".")
+               or library in candidate
+               for candidate in candidates for library in forbidden):
+            raise SystemExit(f"FFmpeg/x264/x265 must be embedded from static archives: {dependency}")
         if dependency["path"] is not None:
             resolved_path = str(pathlib.Path(dependency["path"]).resolve())
-            if not resolved_path.startswith(("/usr/lib/", "/usr/lib64/", "/lib/", "/lib64/")):
+            if not resolved_path.startswith(system_roots):
                 raise SystemExit(f"Non-system runtime dependency for {binary}: {dependency}")
+            # Store the normalized path so metadata is stable across /lib vs /usr/lib symlink layouts.
+            dependency["path"] = resolved_path
         dependencies.append(dependency)
 
     if not any(item["path"] is not None for item in dependencies):
         raise SystemExit(f"No dynamic system dependencies were reported for {binary}:\n{output}")
     return output, dependencies
 
+def max_glibc_version(binary):
+    result = subprocess.run(["objdump", "-T", str(binary)], check=False,
+                            text=True, capture_output=True)
+    if result.returncode != 0:
+        raise SystemExit(f"objdump -T failed for {binary}: {result.stderr[-500:]}")
+    versions = re.findall(r"\(GLIBC_(\d+(?:\.\d+)+)\)", result.stdout)
+    versions += re.findall(r"@GLIBC_(\d+(?:\.\d+)+)\b", result.stdout)
+    if not versions:
+        raise SystemExit(f"No GLIBC symbol versions found for {binary}; cannot record the compatibility baseline.")
+    return max(versions, key=lambda value: tuple(int(part) for part in value.split(".")))
+
 ffmpeg_ldd_output, ffmpeg_dependencies = inspect_runtime_dependencies(ffmpeg)
 ffprobe_ldd_output, ffprobe_dependencies = inspect_runtime_dependencies(ffprobe)
 print("FFmpeg runtime dependencies (ldd):\n" + ffmpeg_ldd_output)
 print("FFprobe runtime dependencies (ldd):\n" + ffprobe_ldd_output)
+required_glibc = {
+    "ffmpeg": max_glibc_version(ffmpeg),
+    "ffprobe": max_glibc_version(ffprobe),
+}
+print("Required GLIBC symbol versions:", required_glibc)
 
 metadata = {
     "target": "linux-x86_64",
@@ -478,12 +505,17 @@ metadata = {
         "x264-pinned-git-archive.tar.gz": os.environ["X264_SHA256"],
         "x265_4.3.tar.gz": os.environ["X265_SHA256"],
     },
-    "configuration": os.environ["configure_json"],
+    "configuration": {
+        "ffmpeg_configure_args": json.loads(os.environ["configure_json"]),
+        "x264_configure_args": json.loads(os.environ["x264_args_json"]),
+        "x265_cmake_args": json.loads(os.environ["x265_args_json"]),
+    },
     "buildconf_output": buildconf,
     "enabled_encoders": list(required),
     "linkage": "dynamic",
     "ffprobe_linkage": "dynamic",
     "linkage_model": "FFmpeg and codec static archives embedded; required Linux system runtime libraries dynamically linked",
+    "required_glibc_versions": required_glibc,
     "runtime_dependencies": {
         "ffmpeg": ffmpeg_dependencies,
         "ffprobe": ffprobe_dependencies,
@@ -507,8 +539,6 @@ metadata = {
         "architecture": "x86_64",
         "glibc_version": os.environ["GLIBC_VERSION"],
     },
-    "x264_build_arguments": os.environ["x264_args_json"],
-    "x265_cmake_arguments": os.environ["x265_args_json"],
     "build_date_utc": os.environ["BUILD_DATE"],
     "source_code_location": "packaging/builders/linux/work/sources (retain and distribute with this build)",
     "build_script_sha256": sha256(pathlib.Path(os.environ["SCRIPT_DIR"]) / "build.sh"),

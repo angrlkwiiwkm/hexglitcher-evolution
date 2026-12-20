@@ -1,16 +1,24 @@
 # Repository publication decisions
 
-This source snapshot did not include Git metadata. The copy has not been initialized as a Git repository, and no username, repository URL, release URL, or Flatpak namespace has been assumed. Complete the items below after maintainers choose those identities.
+This release-preparation copy preserves the original Git repository metadata
+(`.git`), including its commit history and remote configuration. No commits,
+remotes, or history were modified during preparation.
 
 ## GitHub location
 
-Replace the clearly marked `OWNER/REPOSITORY` placeholders in [`index.html`](index.html) with the final GitHub location. The GitHub Actions test workflow runs on pushes to any branch and on pull requests, so it does not depend on the fork's default branch name. The Windows build workflow remains tag/manual-dispatch driven; review its release tag input when planning the first fork release.
-
-The upstream copy had no `.git` directory, so no branches, remotes, or commit history were available to preserve. To publish as a GitHub fork with upstream ancestry, create/attach the GitHub fork and choose an appropriate history/import process before pushing. This preparation copy does not create or publish a repository.
+The repository remote is `https://github.com/angrlkwiiwkm/hexglitcher-evolution`
+and links in [`index.html`](index.html) and the root `README.md` point to it and
+to its Releases page. The GitHub Actions test workflow runs on pushes to any
+branch and on pull requests, so it does not depend on the fork's default branch
+name. The Windows build workflow remains tag/manual-dispatch driven; review its
+release tag input when planning the first fork release.
 
 ## Flatpak application identity
 
-The Flatpak package files currently use `io.github.willbearfruits.HexGlitcher`. This remains unchanged because the fork's owner namespace is not known and Flatpak compatibility has not been tested. If the fork will have a separate Flatpak identity, choose its reverse-DNS app ID first, then update these identity-coupled fields together:
+The Flatpak package files currently use `io.github.willbearfruits.HexGlitcher`.
+This remains unchanged because Flatpak compatibility has not been tested. If the
+fork will have a separate Flatpak identity, choose its reverse-DNS app ID first,
+then update these identity-coupled fields together:
 
 - `APP` in `packaging/flatpak/build.sh` and `app-id` in the `.yml` manifest.
 - The `.desktop` and `.metainfo.xml` filenames, plus their installation paths in the manifest.
@@ -24,4 +32,19 @@ Do not advertise a Flatpak build as verified until the manifest has been built a
 
 ## Python distribution metadata
 
-`pyproject.toml` keeps the upstream author attribution, `GPL-3.0-or-later`, the existing `hexglitcher` distribution name, import path, and version. Choosing a GitHub namespace alone does not require changing this metadata. The current package metadata version is `3.0.0`, while `src/hexglitcher/__init__.py` reports `3.0.0a0`; reconcile that pre-existing mismatch before making a release. If publishing a Python package to an index, separately check whether the distribution name is available and decide on versioning; do not rename the Python import package as part of that decision.
+`pyproject.toml` keeps the upstream author attribution, `GPL-3.0-or-later`, the
+existing `hexglitcher` distribution name, and import path. The release version
+was reconciled to `3.1.0` in both `pyproject.toml` and
+`src/hexglitcher/__init__.py`: the upstream `v3.0.0` tag already exists on the
+remote at the pre-fork commit, so the Evolution fork's first tagged release is
+`v3.1.0`. If publishing a Python package to an index, separately check whether
+the distribution name is available and decide on versioning; do not rename the
+Python import package as part of that decision.
+
+## Release binaries
+
+The prepared release assets live in `release-assets/` (ignored by Git) and are
+intended to be uploaded to GitHub Releases separately from the source tree:
+`windows-x86_64/HexGlitcher.exe`, `linux-x86_64/HexGlitcher`,
+`linux-x86_64/HexGlitcher-x86_64.AppImage`, and
+`macos-arm64/HexGlitcher-macOS-arm64.zip`.

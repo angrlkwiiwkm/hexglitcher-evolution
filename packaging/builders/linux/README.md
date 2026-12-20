@@ -1,9 +1,9 @@
 # Native Linux FFmpeg build
 
 This builder produces a native Linux x86_64 `ffmpeg`/`ffprobe` pair for
-HexGlitcher Evolution. It was prepared on Windows for transfer and must be run
-and verified on EndeavourOS (or Arch Linux). Static review on Windows does not
-prove that a Linux compilation or runtime test succeeds.
+HexGlitcher Evolution. It was built and verified on EndeavourOS with glibc
+2.44; Arch Linux uses the same package set and toolchain. Compatibility with
+other Linux distributions is not guaranteed.
 
 Pinned source inputs:
 
@@ -28,6 +28,12 @@ x264/x265 archives and their private link requirements. It does not force
 system libraries to link statically. The unconditional `-static` linker option
 has been removed; this avoids requiring unavailable static system runtime
 archives such as `libgcc_s.a` on some Arch toolchains.
+
+`BUILD_INFO.json` records the FFmpeg, x264 and x265 configuration arguments in
+a structured `configuration` object (the same layout as the Windows builder),
+the parsed `runtime_dependencies` and raw `ldd_output` for both executables,
+and the highest required GLIBC symbol version (`required_glibc_versions`)
+reported by `objdump -T`.
 
 ## EndeavourOS packages
 
@@ -122,14 +128,13 @@ compliance review, and codec patent obligations remain unresolved.
 
 ## Linux runtime compatibility
 
-These are dynamically linked Linux executables, not distribution-independent
-static binaries. They require a compatible glibc and the system libraries listed
-in `BUILD_INFO.json`/`ldd` output. The metadata records the build host's glibc
-version, but that is not a guarantee of compatibility with older distributions;
-the actual minimum required glibc symbol version must be determined and tested
-on the intended baseline. Test the binaries on the oldest supported Linux
-distribution before release. Do not assume one EndeavourOS build runs on every
-Linux distribution.
+The verified build host is **EndeavourOS with glibc 2.44**. These are
+dynamically linked Linux executables, not distribution-independent static
+binaries. They require a compatible glibc and the system libraries listed in
+`BUILD_INFO.json`/`ldd` output. Compatibility with other distributions or older
+glibc versions has not been tested and is not guaranteed; test the binaries on
+the oldest supported Linux distribution before relying on them. Do not assume
+one EndeavourOS build runs on every Linux distribution.
 
 `packaging/pyinstaller/hexglitcher.spec` accepts `dynamic` linkage only for
 `linux-x86_64`, and only when metadata lists dependencies for both executables.
@@ -192,9 +197,114 @@ not start and the prefix is left in place for inspection.
 
 ## Current verification status
 
-The latest EndeavourOS run reported successful x264/x265 yuv444p encoding and
-MP4/MOV/FFprobe checks. Its mpeg4 output was yuv420p, which the previous verifier
-incorrectly compared against yuv444p. The verifier now checks mpeg4 using
-yuv420p and retains yuv444p checks for x264/x265. The updated verifier has not
-yet been rerun on EndeavourOS; native MP4/MOV and FFprobe results for mpeg4
-remain to be confirmed.
+The build was completed and verified on **EndeavourOS with glibc 2.44**:
+compilation, functional FFmpeg checks (libx264/libx265/mpeg4/aac encoders, RGBA
+input, yuv444p for libx264/libx265, yuv420p for FFmpeg 9.1's built-in mpeg4
+encoder, MP4/MOV output for all three video encoders, FFprobe frame/format
+inspection, AAC audio stream copy, and application-style FFprobe audio
+detection) and the `verify.sh` metadata comparison all passed.
+
+The standalone Linux x86_64 ELF and AppImage were built from the resulting
+package with the PyInstaller spec and include the embedded FFmpeg/FFprobe.
+Compatibility with other distributions or older glibc versions has not been
+tested.
+
+### Root cause of the earlier metadata failure (resolved)
+
+Two independent defects in the verifier, not in the FFmpeg build:
+
+1. **Wrong linkage key.** `build.sh` records FFmpeg's linkage as `"linkage"`
+   and FFprobe's as `"ffprobe_linkage"` (the same layout as the Windows
+   builder). `verify.sh` checked `info.get(f"{key}_linkage")` for both tools,
+   so for `ffmpeg` it looked for a non-existent `"ffmpeg_linkage"` key and
+   always compared `None != "dynamic"`. This is the failure that was reported.
+2. **Unterminated Python heredoc.** After the dependency loop, the first
+   `python3 - ... <<'PY'` block was not closed with a `PY` line. The following
+   `python3` invocation and SHA-256 block were swallowed as Python source. It
+   never surfaced earlier only because the wrong-linkage check aborted first;
+   once that was fixed, the block failed with
+   `NameError: name 'python3' is not defined`.
+
+The path/loader normalization changes described in earlier revisions were
+kept, but they were not the cause of the reported failure.
+
+### Fixes applied
+
+- `verify.sh` checks `linkage` for FFmpeg and `ffprobe_linkage` for FFprobe,
+  and keeps the metadata, dependency and SHA-256 checks in one properly
+  terminated Python heredoc.
+- Runtime dependency inventories are compared as sorted `(name, kind)` pairs
+  rather than by absolute resolved path or list order. This remains meaningful
+  across glibc updates (`libm.so.6` -> `libm-2.4x.so`) while every actual and
+  recorded path is still required to be under standard system library roots.
+- Both loader forms are normalized (`ld-linux... => /path (addr)` and
+  `/path (addr)`), and forbidden FFmpeg/x264/x265 libraries are rejected by
+  both soname and path basename.
+- `verify.sh` also validates the metadata required by the PyInstaller spec:
+  target, FFmpeg version output, nonfree exclusion, enabled encoders, source
+  archive hashes, executable hashes, structured or legacy string
+  `configuration`, linkage keys and `LICENSES.txt` markers.
+  `required_glibc_versions` is validated when present (optional for metadata
+  from earlier builds).
+- `build.sh` writes `configuration` as the same structured object as the
+  Windows builder (`ffmpeg_configure_args`, `x264_configure_args`,
+  `x265_cmake_args`) instead of a JSON-encoded string, and records
+  `required_glibc_versions` for both executables from `objdump -T`.
+  `objdump` (binutils, part of `base-devel`) is now a checked required tool.
+- `build.sh` also rejects forbidden libraries by path basename.
+
+These changes were checked on Windows with `bash -n`, an AST parse of the
+`build.sh` Python block, regex tests for the GLIBC parser, and a mock-`ldd`
+harness executing the real `verify.sh` Python block for matching,
+legacy-metadata, glibc-update, loader-variant and negative cases. That is not a
+substitute for a native run.
+
+### Re-verification on EndeavourOS
+
+To re-run verification on an existing build machine, without recompiling:
+
+```bash
+bash packaging/builders/linux/verify.sh packaging/builders/linux/work/stage-linux-x86_64
+```
+
+If the stage was not preserved, verify the published directory instead:
+
+```bash
+bash packaging/builders/linux/verify.sh packaging/ffmpeg/linux-x86_64
+```
+
+Do **not** rerun `build.sh` just to re-verify: it removes and rebuilds
+`work/build` and `work/stage-linux-x86_64`. If verification still fails, keep
+the full output and `ldd -v` for `ffmpeg` and `ffprobe`, plus the existing
+`BUILD_INFO.json`, for diagnosis.
+
+Unlike the Windows builder, `build.sh` has no `--post-build-only` mode yet.
+Re-verification uses `verify.sh`; regenerating `BUILD_INFO.json` (for example
+to add `required_glibc_versions`) currently requires a full rebuild or a future
+post-build mode. The existing stage's string `configuration`, un-normalized
+paths and missing `required_glibc_versions` are all accepted by `verify.sh` and
+by `packaging/pyinstaller/hexglitcher.spec`.
+
+After verification passes on the stage, publishing the existing four files is
+a separate manual step (`build.sh` refuses to overwrite a non-empty output
+directory and would rebuild the stage):
+
+```bash
+mkdir -p packaging/ffmpeg/linux-x86_64
+install -m 755 packaging/builders/linux/work/stage-linux-x86_64/ffmpeg \
+  packaging/builders/linux/work/stage-linux-x86_64/ffprobe \
+  packaging/ffmpeg/linux-x86_64/
+install -m 644 packaging/builders/linux/work/stage-linux-x86_64/LICENSES.txt \
+  packaging/builders/linux/work/stage-linux-x86_64/BUILD_INFO.json \
+  packaging/ffmpeg/linux-x86_64/
+bash packaging/builders/linux/verify.sh packaging/ffmpeg/linux-x86_64
+```
+
+Do not overwrite an existing release directory. For the standalone PyInstaller
+Linux build, build with
+`pyinstaller --noconfirm packaging/pyinstaller/hexglitcher.spec` and then check
+that the frozen app resolves `_MEIPASS/ffmpeg/ffmpeg` and
+`_MEIPASS/ffmpeg/ffprobe` with no system FFmpeg in `PATH`. The frozen entry
+point's `--self-test` mode (`packaging/pyinstaller/entry.py`) is platform-aware:
+it checks bundled MinGW/UCRT runtime DLLs only on Windows and on Linux/macOS
+expects the host system runtime libraries instead.

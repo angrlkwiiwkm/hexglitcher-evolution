@@ -260,9 +260,16 @@ echo "X264_SHA256=`$actual_x264"
   Log "Checking MSYS2 UCRT64 toolchain..."
   $checkCmd = @'
 for t in gcc g++ make cmake nasm pkg-config git curl gpg tar xz sha256sum python3; do command -v "$t" >/dev/null || { echo "MISSING:$t"; exit 2; }; done
+for t in gcc g++ gcc-ar gcc-ranlib; do
+  p="$(command -v "$t")"
+  case "$p" in
+    /ucrt64/bin/*) ;;
+    *) echo "WRONG_TOOLCHAIN:$t=$p"; exit 3 ;;
+  esac
+done
 echo TOOLCHAIN_OK
 '@
-  Invoke-MsysBash $checkCmd "Missing MSYS2/UCRT64 tools. Install: pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-make make git curl tar xz p7zip"
+  Invoke-MsysBash $checkCmd "Missing or wrong MSYS2/UCRT64 tools. Expected gcc/g++/gcc-ar/gcc-ranlib from /ucrt64/bin; if MSYS2 is installed outside C:\msys64, pass -Msys2Root <path>. Install: pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-make make git curl tar xz p7zip"
 
   Download-File $FFmpegUrl (Join-Path $SourceDir $FFmpegArchive)
   Download-File $FFmpegSigUrl (Join-Path $SourceDir "$FFmpegArchive.asc")
